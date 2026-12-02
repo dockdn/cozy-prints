@@ -20,4 +20,4 @@ const item={id:crypto.randomBytes(8).toString('hex'),name,contact,period,locatio
 d.orders.push(item);await save(d);return res.json({id:item.id,total:item.total});
 }
 return res.status(403).json({error:'Invalid action'});
-}catch(e){console.error(e.name);return res.status(503).json({error:'Storage unavailable'})}};
+}catch(e){console.error('Shop storage failure',e.name,String(e.message).slice(0,200));return res.status(503).json({error:'Storage unavailable'})}};
