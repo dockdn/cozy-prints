@@ -1,13 +1,21 @@
-const crypto = require('node:crypto');
-module.exports = function(req,res){
+const crypto=require('node:crypto');
+const {put,get}=require('@vercel/blob');
+const path='inventory.json';
+async function read(){const b=await get(path,{access:'private'});return b?JSON.parse(await new Response(b.stream).text()):[]}
+module.exports=async(req,res)=>{
 res.setHeader('Cache-Control','no-store');
-if(req.method!=='POST') return res.status(405).json({error:'Method not allowed'});
-const key=process.env.STUDIO_ACCESS_KEY;
-if(!key) return res.status(503).json({error:'Server access key is missing from this deployment.'});
-if(key.length<12) return res.status(503).json({error:'Saved access key must contain at least 12 characters.'});
-const supplied=req.body?.key;
-if(typeof supplied!=='string'||supplied.length>512) return res.status(401).json({error:'Invalid access key.'});
+try{
+if(req.method==='GET')return res.json({products:(await read()).filter(p=>!p.hidden)});
+if(req.method!=='POST')return res.status(405).end();
+const key=process.env.STUDIO_ACCESS_KEY,supplied=req.body?.key;
+if(!key||key.length<12)return res.status(503).json({error:'Studio key not configured'});
 const hash=s=>crypto.createHash('sha256').update(s).digest();
-if(!crypto.timingSafeEqual(hash(key),hash(supplied))) return res.status(401).json({error:'Invalid access key.'});
-return res.status(200).json({message:'Success! Your access key is correct. The Studio dashboard is coming soon.'});
+if(typeof supplied!=='string'||supplied.length>512||!crypto.timingSafeEqual(hash(key),hash(supplied)))return res.status(401).json({error:'Invalid access key'});
+if(req.body.action==='save'){
+const p=req.body.products;
+if(!Array.isArray(p)||p.length>300||p.some(x=>typeof x.name!=='string'||!x.name.trim()||x.name.length>100||!Number.isFinite(x.price)||x.price<0||x.price>1000||!Number.isInteger(x.stock)||x.stock<0||x.stock>10000||typeof x.art!=='string'||x.art.length>30))return res.status(400).json({error:'Invalid product data'});
+await put(path,JSON.stringify(p.map(({name,price,stock,art,hidden})=>({name,price,stock,art,hidden:!!hidden}))),{access:'private',allowOverwrite:true,addRandomSuffix:false,contentType:'application/json'});
+}
+return res.json({products:await read()});
+}catch(e){console.error('Studio storage failure',e.name);return res.status(503).json({error:'Shared storage unavailable. No changes confirmed.'})}
 };
