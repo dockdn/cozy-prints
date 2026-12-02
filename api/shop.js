@@ -9,5 +9,15 @@ else if(b.action==='update'){const list=b.kind==='requests'?d.requests:d.orders;
 else if(b.action==='expense'){const amount=Number(b.amount);if(!Number.isFinite(amount)||amount<=0)return res.status(400).json({error:'Invalid amount'});d.expenses.push({amount,note:str(b.note),date:new Date().toISOString()})}
 else return res.json(d);await save(d);return res.json(d)}
 if(b.action==='request'){if(d.settings.paused)return res.status(409).json({error:'Shop is paused'});const name=str(b.name,60),idea=str(b.idea,1000);if(!name||!idea)return res.status(400).json({error:'Name and idea required'});const item={id:crypto.randomBytes(8).toString('hex'),name,idea,color:str(b.color),budget:str(b.budget),reference:str(b.reference,500),status:'New',date:new Date().toISOString()};d.requests.push(item);await save(d);return res.json({id:item.id})}
-return res.status(403).json({error:'Checkout is not enabled until inventory reservation is verified.'});
+if(b.action==='order'){
+if(d.settings.paused)return res.status(409).json({error:'Shop is paused'});
+const name=str(b.name,60),contact=str(b.contact,100),period=str(b.period,60),location=str(b.location,60);
+if(!name||!d.settings.periods.includes(period)||!d.settings.locations.includes(location))return res.status(400).json({error:'Choose a name and valid pickup options'});
+const blob=await get('inventory.json',{access:'private'});const products=blob?JSON.parse(await new Response(blob.stream).text()):[];
+if(!Array.isArray(b.items)||!b.items.length||b.items.length>30)return res.status(400).json({error:'Empty or invalid cart'});
+const items=[];const seen=new Set();for(const line of b.items){const p=products.find(x=>!x.hidden&&x.name===line.name);if(!p||seen.has(p.name)||!Number.isInteger(line.qty)||line.qty<1||line.qty>p.stock)return res.status(409).json({error:'Stock changed; refresh your cart'});seen.add(p.name);items.push({name:p.name,qty:line.qty,price:p.price})}
+const item={id:crypto.randomBytes(8).toString('hex'),name,contact,period,location,notes:str(b.notes,500),items,total:Math.round(items.reduce((n,x)=>n+x.price*x.qty,0)*100)/100,status:'New',paid:false,date:new Date().toISOString()};
+d.orders.push(item);await save(d);return res.json({id:item.id,total:item.total});
+}
+return res.status(403).json({error:'Invalid action'});
 }catch(e){console.error(e.name);return res.status(503).json({error:'Storage unavailable'})}};
