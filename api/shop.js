@@ -1,4 +1,5 @@
-const {get,put}=require('@vercel/blob');const crypto=require('node:crypto');
+const {put,list}=require('@vercel/blob');
+async function get(path){const result=await list({prefix:path,limit:100});const b=result.blobs.find(x=>x.pathname===path);if(!b)return null;const response=await fetch(b.url,{headers:{Authorization:'Bearer '+process.env.BLOB_READ_WRITE_TOKEN},cache:'no-store'});if(!response.ok)throw Error('Blob read HTTP '+response.status);return {stream:response.body}}const crypto=require('node:crypto');
 const defaults={orders:[],requests:[],expenses:[],settings:{paused:true,announcement:'',periods:[],locations:[]}};
 async function read(){const b=await get('shop.json',{access:'private'});return b?JSON.parse(await new Response(b.stream).text()):structuredClone(defaults)}
 async function save(d){await put('shop.json',JSON.stringify(d),{access:'private',allowOverwrite:true,addRandomSuffix:false,contentType:'application/json'})}
