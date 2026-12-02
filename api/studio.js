@@ -14,7 +14,7 @@ if(typeof supplied!=='string'||supplied.length>512||!crypto.timingSafeEqual(hash
 if(req.body.action==='save'){
 const p=req.body.products;
 if(!Array.isArray(p)||p.length>300||p.some(x=>typeof x.name!=='string'||!x.name.trim()||x.name.length>100||!Number.isFinite(x.price)||x.price<0||x.price>1000||!Number.isInteger(x.stock)||x.stock<0||x.stock>10000||typeof x.art!=='string'||x.art.length>30))return res.status(400).json({error:'Invalid product data'});
-await put(path,JSON.stringify(p.map(({name,price,stock,art,hidden})=>({name,price,stock,art,hidden:!!hidden}))),{access:'private',allowOverwrite:true,addRandomSuffix:false,contentType:'application/json'});
+await put(path,JSON.stringify(p.map(({name,price,stock,art,hidden,description,photo,preorder})=>({name,price,stock,art,hidden:!!hidden,description:String(description||'').slice(0,1000),photo:typeof photo==='string'&&photo.length<410000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(photo)?photo:'',preorder:!!preorder}))),{access:'private',allowOverwrite:true,addRandomSuffix:false,contentType:'application/json'});
 }
 return res.json({products:await read()});
 }catch(e){console.error('Studio storage failure',e.name,String(e.message).slice(0,200));return res.status(503).json({error:'Shared storage unavailable. No changes confirmed.'})}
