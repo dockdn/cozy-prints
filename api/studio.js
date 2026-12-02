@@ -17,5 +17,5 @@ if(!Array.isArray(p)||p.length>300||p.some(x=>typeof x.name!=='string'||!x.name.
 await put(path,JSON.stringify(p.map(({name,price,stock,art,hidden})=>({name,price,stock,art,hidden:!!hidden}))),{access:'private',allowOverwrite:true,addRandomSuffix:false,contentType:'application/json'});
 }
 return res.json({products:await read()});
-}catch(e){console.error('Studio storage failure',e.name);return res.status(503).json({error:'Shared storage unavailable. No changes confirmed.'})}
+}catch(e){console.error('Studio storage failure',e.name,String(e.message).slice(0,200));return res.status(503).json({error:'Shared storage unavailable. No changes confirmed.'})}
 };
